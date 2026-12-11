@@ -14,7 +14,6 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 visits_counter = 0
 
 # Эндпоинты 
-
 @app.get("/health")
 def health():
     return {"status": "ok", "instance_id": INSTANCE_ID}
@@ -57,7 +56,6 @@ def visits_get():
 
 
 # Фоновая задача с распределённой блокировкой
-
 JOB_KEY = 7001
 
 def job_loop():
