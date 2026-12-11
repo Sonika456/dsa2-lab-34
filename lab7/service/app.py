@@ -1,4 +1,5 @@
 import os
+import socket
 import time
 import threading
 from flask import Flask, jsonify, request
@@ -6,7 +7,7 @@ import psycopg2
 
 app = Flask(__name__)
 
-INSTANCE_ID = os.environ.get("INSTANCE_ID", "unknown")
+INSTANCE_ID = os.environ.get("INSTANCE_ID", socket.gethostname())
 PORT = int(os.environ.get("PORT", 5000))
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
@@ -91,7 +92,6 @@ def job_loop():
         except Exception as e:
             print(f"[{INSTANCE_ID}] Ошибка в job_loop: {e}")
         time.sleep(10)
-
 
 if __name__ == "__main__":
     if DATABASE_URL:

@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16
+    container_name: lab7-db
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
@@ -14,6 +15,27 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 10s
+
+  service:
+    build: ./service
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/lab7
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      replicas: 3
+
+  balancer:
+    build: ./balancer
+    environment:
+      SERVICE_HOST: service
+      SERVICE_PORT: 5000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - service
 
 volumes:
   pgdata:
