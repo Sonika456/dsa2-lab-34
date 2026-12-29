@@ -1,0 +1,10 @@
+groups:
+  - name: service
+    rules:
+      - alert: ServiceDown
+        expr: up{job="app"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus не может опросить сервис"

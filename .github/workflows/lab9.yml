@@ -1,0 +1,77 @@
+name: lab9
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'lab9/**'
+      - '.github/workflows/lab9.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: lab9
+
+env:
+  COMPOSE_PROJECT_NAME: coffee9
+
+jobs:
+  coffee:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Подготовка и проверка заказов
+        run: |
+          mkdir -p results
+          python -m pip install -r requirements.txt
+          python -m pip install httpx requests python-docx playwright
+          python -m runner.check
+      - name: Запуск Docker Compose и экспорт панели
+        run: |
+          set -o pipefail
+          docker compose up --build -d 2>&1 | tee results/start.txt
+          python -m runner.capture ready
+          docker compose ps | tee results/containers.txt
+          docker compose ps --format json > results/containers.json
+          python -m playwright install --with-deps chromium
+      - name: Нагрузка, журнал и метрики
+        run: |
+          set -o pipefail
+          python -u scripts/load.py 90 | tee results/load.txt
+          curl -fsS http://127.0.0.1:8000/metrics > results/metrics.txt
+          first=$(awk 'NR == 1 {print $NF}' results/load.txt)
+          docker compose logs --no-color app | grep -F "$first" > results/order.txt
+      - name: Повторные запросы и снимки графиков
+        run: |
+          python scripts/load.py 20 > results/repeat.txt
+          python -m runner.capture dashboard
+      - name: Две проверки ServiceDown
+        run: |
+          for cycle in 1 2
+          do
+            docker compose stop app
+            python -m runner.capture firing "$cycle"
+            docker compose start app
+            python -m runner.capture resolved "$cycle"
+          done
+      - name: Сборка отчёта Word и архива проекта
+        run: python -m runner.report
+      - name: Сохранение результатов
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: lab9/results/
+          if-no-files-found: warn
+      - name: Остановка учебных контейнеров
+        if: always()
+        run: docker compose down
